@@ -576,6 +576,7 @@ async function ingestFile(file){
 
 function setSourceFromImage(img){
   const w = img.naturalWidth, h = img.naturalHeight;
+  if(!w || !h) throw new Error('That image couldn’t be decoded (HEIC/HEIF and some formats aren’t supported by browsers — try PNG, JPG or WEBP).');
   S.natW = w; S.natH = h;
   const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
   const tctx = tmp.getContext('2d');
@@ -583,10 +584,11 @@ function setSourceFromImage(img){
   S.sourceData = tctx.getImageData(0, 0, w, h);
   // start fully opaque (no removal yet)
   S.alpha = new Uint8ClampedArray(w*h).fill(255);
+  setCanvasSize(w, h);   // size the canvas BEFORE drawing — resizing clears it
   rebuildOutputFull();
   S.hasResult = false;
+  S.autoAlpha = null;
   resetHistory();
-  setCanvasSize(w, h);
   fitToView();
   updateMeta();
   syncButtons();
@@ -597,10 +599,11 @@ function setSourceFromImageData(imgData){
   S.natW = imgData.width; S.natH = imgData.height;
   S.sourceData = imgData;
   S.alpha = new Uint8ClampedArray(S.natW*S.natH).fill(255);
+  setCanvasSize(S.natW, S.natH);   // size before drawing
   rebuildOutputFull();
   S.hasResult = false;
+  S.autoAlpha = null;
   resetHistory();
-  setCanvasSize(S.natW, S.natH);
   fitToView();
   updateMeta();
   syncButtons();
@@ -1073,6 +1076,10 @@ window.addEventListener('resize', ()=>{ if(S.natW) applyTransform(); });
 
 /* init brush mode frame color */
 els.frame.style.borderColor = 'var(--keep)';
+
+/* surface unexpected errors instead of failing silently */
+window.addEventListener('error', (e)=>{ if(e.message) toast('Error: '+e.message, 'err', 5000); });
+window.addEventListener('unhandledrejection', (e)=>{ toast('Error: '+(e.reason?.message||e.reason||'unknown'), 'err', 5000); });
 </script>
 </body>
 </html>
